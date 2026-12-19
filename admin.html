@@ -117,7 +117,7 @@ const firebaseConfig = {
 };
 
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.0/firebase-app.js';
-import { getDatabase, ref, set, onValue } from 'https://www.gstatic.com/firebasejs/10.7.0/firebase-database.js';
+import { getDatabase, ref, update, onValue } from 'https://www.gstatic.com/firebasejs/10.7.0/firebase-database.js';
 
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
@@ -130,6 +130,8 @@ let currentQasidahIndex = -1;
 let currentCoupletIndex = 0;
 let connected = false;
 let hasState = false;
+let hasVerse = false;
+let verseDenied = false;
 let writing = false;
 const prevQasidahBtn = document.getElementById('prevQasidah');
 const nextQasidahBtn = document.getElementById('nextQasidah');
@@ -149,8 +151,8 @@ function syncButtons() {
   const selected = validQ(currentQasidahIndex);
   prevQasidahBtn.disabled = !ready || currentQasidahIndex <= 0;
   nextQasidahBtn.disabled = !ready || currentQasidahIndex >= qasidahs.length - 1;
-  prevVerseBtn.disabled = !ready || !selected || currentCoupletIndex <= 0;
-  nextVerseBtn.disabled = !ready || !selected || currentCoupletIndex >= qasidahs[currentQasidahIndex].couplets.length - 1;
+  prevVerseBtn.disabled = !ready || !hasVerse || !selected || currentCoupletIndex <= 0;
+  nextVerseBtn.disabled = !ready || !hasVerse || !selected || currentCoupletIndex >= qasidahs[currentQasidahIndex].couplets.length - 1;
   clearScreenBtn.disabled = !ready || !selected;
   document.querySelectorAll('.qasidah-btn').forEach((btn, i) => {
     btn.disabled = !ready;
@@ -187,8 +189,8 @@ async function updateFirebase(q, c = 0) {
   writing = true;
   syncButtons();
   try {
-    await set(mawlidRef, { qasidahIndex: q, coupletIndex: c });
-    status('Connected to live service', 'online');
+    await update(mawlidRef, { qasidahIndex: q, coupletIndex: c });
+    status(verseDenied ? 'Connected · verse sync unavailable' : 'Connected to live service', verseDenied ? 'error' : 'online');
   } catch (error) {
     console.error('Failed to update live screens',error);
     status('Could not update live screens. Check connection and retry.', 'error');
@@ -212,22 +214,45 @@ qasidahs.forEach((q, idx) => {
 });
 syncButtons();
 
+let pendingPreview = false;
+function refreshSelection() {
+  if (pendingPreview) return;
+  pendingPreview = true;
+  Promise.resolve().then(() => {
+    pendingPreview = false;
+    if (!validC(currentQasidahIndex,currentCoupletIndex)) currentCoupletIndex = 0;
+    updatePreview(currentQasidahIndex,currentCoupletIndex);
+    if (connected && !writing) {
+      status(verseDenied ? 'Connected · verse sync unavailable' : hasState && hasVerse ? 'Connected to live service' : 'Connected · loading selection…', verseDenied ? 'error' : 'online');
+    }
+    syncButtons();
+  });
+}
 onValue(ref(db, '.info/connected'), snap => {
   connected = snap.val() === true;
-  status(connected ? (hasState ? 'Connected · live screens synchronized' : 'Connected · loading selection…') : 'Disconnected · waiting for network…', connected ? 'online' : 'error');
+  status(connected ? 'Connected · loading selection…' : 'Disconnected · waiting for network…', connected ? 'online' : 'error');
+  if (connected) refreshSelection();
   syncButtons();
 });
-onValue(mawlidRef, snap => {
-  const state = snap.val() || {};
-  currentQasidahIndex = validQ(state.qasidahIndex) ? state.qasidahIndex : -1;
-  currentCoupletIndex = validC(currentQasidahIndex,state.coupletIndex) ? state.coupletIndex : 0;
+onValue(ref(db, 'mawlid/qasidahIndex'), snap => {
+  currentQasidahIndex = validQ(snap.val()) ? snap.val() : -1;
   hasState = true;
-  updatePreview(currentQasidahIndex,currentCoupletIndex);
-  if (connected && !writing) status('Connected · live screens synchronized','online');
-  syncButtons();
+  refreshSelection();
 }, error => {
   hasState = false;
   status('Unable to read live selection. Refresh or check Firebase access.','error');
+  console.error(error);
+  syncButtons();
+});
+onValue(ref(db, 'mawlid/coupletIndex'), snap => {
+  currentCoupletIndex = Number.isInteger(snap.val()) ? snap.val() : 0;
+  hasVerse = true;
+  verseDenied = false;
+  refreshSelection();
+}, error => {
+  hasVerse = false;
+  verseDenied = true;
+  status('Verse sync unavailable. Firebase access needs attention.','error');
   console.error(error);
   syncButtons();
 });

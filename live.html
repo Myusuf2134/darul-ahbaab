@@ -258,19 +258,33 @@ function appendLines(container, lines) {
   }
 }
 
-// One shared selection; phone pages stay on the full text as verses advance.
-onValue(ref(db, 'mawlid'), (snap) => {
-  const state = snap.val() || {};
-  const q = Number.isInteger(state.qasidahIndex) ? state.qasidahIndex : -1;
-  const c = Number.isInteger(state.coupletIndex) ? state.coupletIndex : 0;
-  if (q !== currentQasidah || (tvMode && c !== currentCouplet)) renderQasidah(q, c);
-  currentQasidah = q;
-  currentCouplet = c;
-}, (error) => {
+// Read permitted leaf paths; mobile clients only need the selection.
+let selectedQ = -1, selectedC = 0, qReady = false, cReady = !tvMode, pendingRender = false;
+function scheduleRender() {
+  if (!qReady || !cReady || pendingRender) return;
+  pendingRender = true;
+  Promise.resolve().then(() => {
+    pendingRender = false;
+    if (selectedQ !== currentQasidah || (tvMode && selectedC !== currentCouplet)) renderQasidah(selectedQ, selectedC);
+    currentQasidah = selectedQ;
+    currentCouplet = selectedC;
+  });
+}
+function syncError(error) {
   console.error('Qasidah sync failed', error);
   document.querySelector('#waitingScreen p').textContent = 'Connection error. Please refresh.';
   renderQasidah(-1);
-});
+}
+onValue(ref(db, 'mawlid/qasidahIndex'), snap => {
+  selectedQ = Number.isInteger(snap.val()) ? snap.val() : -1;
+  qReady = true;
+  scheduleRender();
+}, syncError);
+if (tvMode) onValue(ref(db, 'mawlid/coupletIndex'), snap => {
+  selectedC = Number.isInteger(snap.val()) ? snap.val() : 0;
+  cReady = true;
+  scheduleRender();
+}, syncError);
 </script>
 </body>
 </html>

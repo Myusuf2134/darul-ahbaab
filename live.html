@@ -68,6 +68,33 @@ html,body{margin:0;padding:0}
 .container,.qasidah-display,.qasidah-header{margin-top:0;padding-top:0}
 .qasidah-title{margin-top:0}
 .qasidah-title:first-child{margin-block-start:0}
+
+/* TV presentation: opt-in, keeps the handheld full-text view unchanged. */
+body.tv-mode{--tv-scale:1;min-height:100vh;min-height:100dvh;padding:3vh 4vw;overflow-x:hidden}
+.tv-mode .container{width:100%;max-width:none;min-height:94vh;justify-content:center}
+.tv-mode .waiting-screen h1{font-size:clamp(2rem,6vw,5.5rem)}
+.tv-mode .waiting-screen p{font-size:clamp(1rem,2.5vw,2rem)}
+.tv-mode .qasidah-display{display:none}
+.tv-mode .qasidah-display.show{display:flex;min-height:90vh;justify-content:center;gap:2vh}
+.tv-mode .qasidah-title{font-size:clamp(1.4rem,3.4vw,4rem);line-height:1.15;margin:0;color:var(--gold-300)}
+.tv-mode .qasidah-subtitle{display:none}
+.tv-mode .toggles-row{position:fixed;bottom:1vh;right:1vw;margin:0;opacity:.35;z-index:5;gap:.5rem}
+.tv-mode .toggles-row:focus-within,.tv-mode .toggles-row:hover{opacity:1}
+.tv-mode .toggle-switch{font-size:.75rem;padding:5px 10px}
+.tv-mode .couplets-container{max-width:none;padding:0}
+.tv-mode .couplet-section{width:100%;gap:1.4vh}
+.tv-mode .arabic-lines{font-size:calc(clamp(2rem,5.6vw,5.6rem)*var(--tv-scale));line-height:1.65;letter-spacing:0}
+.tv-mode .arabic-lines .line:first-child{margin-bottom:.15em}
+.tv-mode .transliteration-lines{font-size:calc(clamp(.95rem,2.25vw,2.3rem)*var(--tv-scale));line-height:1.35}
+.tv-mode .translation-lines{font-size:calc(clamp(1rem,2.35vw,2.5rem)*var(--tv-scale));line-height:1.35}
+.tv-mode .line:empty{display:none}
+.tv-mode .line{margin:.15em 0;overflow-wrap:anywhere}
+.tv-mode .tv-position{font-size:clamp(.85rem,1.5vw,1.5rem);color:var(--gold-400);font-weight:600}
+.tv-position{display:none}
+.tv-mode .tv-position{display:block}
+.tv-mode .tv-link{display:none}
+.tv-link{color:var(--gold-300);font-size:.9rem;margin:.5rem 0;text-decoration:underline}
+.tv-mode .qasidah-display.show{padding-bottom:3vh}
 </style>
 </head>
 <body>
@@ -86,6 +113,8 @@ html,body{margin:0;padding:0}
       </div>
     </div>
     <div class="couplets-container" id="coupletsContainer"></div>
+    <div class="tv-position" id="tvPosition" aria-live="polite"></div>
+    <a class="tv-link" href="?tv=1">TV display (single verse)</a>
   </div>
 </div>
 
@@ -118,6 +147,11 @@ const coupletsContainer = document.getElementById('coupletsContainer');
 const transToggle = document.getElementById('transToggle');
 const translationToggle = document.getElementById('translationToggle');
 
+const tvMode = new URLSearchParams(window.location.search).get('tv') === '1';
+const tvPosition = document.getElementById('tvPosition');
+if (tvMode) document.body.classList.add('tv-mode');
+let currentQasidah = null;
+let currentCouplet = -1;
 let showTransliteration = true;
 let showTranslation = true;
 
@@ -140,22 +174,40 @@ function updateLayersVisibility() {
   document.querySelectorAll('.transliteration-lines').forEach(el => {
     el.style.opacity = transOpacity;
     el.style.pointerEvents = showTransliteration ? 'auto' : 'none';
+    if (tvMode) el.style.display = showTransliteration ? '' : 'none';
   });
 
   document.querySelectorAll('.translation-lines').forEach(el => {
     el.style.opacity = translationOpacity;
     el.style.pointerEvents = showTranslation ? 'auto' : 'none';
+    if (tvMode) el.style.display = showTranslation ? '' : 'none';
   });
+  if (tvMode) fitTv();
 }
 
-function renderQasidah(qasidahIndex) {
+function fitTv() {
+  if (!tvMode) return;
+  document.body.style.setProperty('--tv-scale', '1');
+  let scale = 1;
+  while (document.documentElement.scrollHeight > window.innerHeight + 2 && scale > .58) {
+    scale = Math.max(.58, scale - .07);
+    document.body.style.setProperty('--tv-scale', String(scale));
+  }
+}
+window.addEventListener('resize', fitTv);
+if (document.fonts) document.fonts.ready.then(fitTv);
+
+function renderQasidah(qasidahIndex, coupletIndex = 0) {
   if (qasidahIndex < 0 || qasidahIndex >= qasidahs.length) {
     waitingScreen.classList.add('show');
     qasidahDisplay.classList.remove('show');
+    if (tvMode) coupletsContainer.replaceChildren();
     return;
   }
 
   const qasidah = qasidahs[qasidahIndex];
+  const index = Math.max(0, Math.min(qasidah.couplets.length - 1, Number.isInteger(coupletIndex) ? coupletIndex : 0));
+  tvPosition.textContent = `Verse ${index + 1} of ${qasidah.couplets.length}`;
 
   waitingScreen.classList.remove('show');
   qasidahDisplay.classList.add('show');
@@ -166,21 +218,22 @@ function renderQasidah(qasidahIndex) {
   // Clear and rebuild couplets container
   coupletsContainer.innerHTML = '';
 
-  qasidah.couplets.forEach((couplet) => {
+  const visibleCouplets = tvMode ? qasidah.couplets.slice(index, index + 1) : qasidah.couplets;
+  visibleCouplets.forEach((couplet) => {
     const section = document.createElement('div');
     section.className = 'couplet-section';
 
     const arabicDiv = document.createElement('div');
     arabicDiv.className = 'arabic-lines';
-    arabicDiv.innerHTML = couplet.arabic.map(line => `<div class="line">${line}</div>`).join('');
+    appendLines(arabicDiv, couplet.arabic);
 
     const translitDiv = document.createElement('div');
     translitDiv.className = 'transliteration-lines';
-    translitDiv.innerHTML = couplet.transliteration.map(line => `<div class="line">${line}</div>`).join('');
+    appendLines(translitDiv, couplet.transliteration);
 
     const translationDiv = document.createElement('div');
     translationDiv.className = 'translation-lines';
-    translationDiv.innerHTML = couplet.translation.map(line => `<div class="line">${line}</div>`).join('');
+    appendLines(translationDiv, couplet.translation);
 
     section.appendChild(arabicDiv);
     section.appendChild(translitDiv);
@@ -196,10 +249,27 @@ function renderQasidah(qasidahIndex) {
   window.scrollTo(0, 0);
 }
 
-// Listen for changes from Firebase (qasidahIndex only)
-onValue(ref(db, 'mawlid/qasidahIndex'), (snap) => {
-  const qasidahIndex = snap.val() ?? -1;
-  renderQasidah(qasidahIndex);
+function appendLines(container, lines) {
+  for (const line of lines || []) {
+    const div = document.createElement('div');
+    div.className = 'line';
+    div.textContent = line;
+    container.appendChild(div);
+  }
+}
+
+// One shared selection; phone pages stay on the full text as verses advance.
+onValue(ref(db, 'mawlid'), (snap) => {
+  const state = snap.val() || {};
+  const q = Number.isInteger(state.qasidahIndex) ? state.qasidahIndex : -1;
+  const c = Number.isInteger(state.coupletIndex) ? state.coupletIndex : 0;
+  if (q !== currentQasidah || (tvMode && c !== currentCouplet)) renderQasidah(q, c);
+  currentQasidah = q;
+  currentCouplet = c;
+}, (error) => {
+  console.error('Qasidah sync failed', error);
+  document.querySelector('#waitingScreen p').textContent = 'Connection error. Please refresh.';
+  renderQasidah(-1);
 });
 </script>
 </body>

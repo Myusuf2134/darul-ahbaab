@@ -52,19 +52,35 @@ body{
 @media(max-width:1000px){
   .admin-container{grid-template-columns:1fr;gap:2rem}
 }
+ 
+.btn:disabled,.qasidah-btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.connection{font-size:.9rem;color:rgba(244,239,226,.8);margin-bottom:1rem;line-height:1.4}
+.connection[data-state="online"]{color:#a9e2b4}
+.connection[data-state="error"]{color:#ffc3c3}
+.screen-link{color:var(--gold-300);font-size:.95rem;display:inline-block;margin:0 0 1rem}
+@media(max-width:600px){body{padding:.75rem}.panel{padding:1rem}.button-row{gap:.5rem}.btn{padding:12px 7px;font-size:.9rem}}
 </style>
 </head>
 <body>
 <div class="admin-container">
   <div class="panel">
     <h2>Controls</h2>
+    <p id="connectionStatus" class="connection" aria-live="polite">Connecting to live screens…</p>
+    <a class="screen-link" href="live?tv=1" target="_blank" rel="noopener">Open TV display</a>
 
     <div class="button-group">
       <div>
         <div class="label">Qasidah Navigation</div>
         <div class="button-row">
-          <button class="btn btn-secondary" id="prevQasidah">← Previous</button>
-          <button class="btn btn-secondary" id="nextQasidah">Next →</button>
+          <button class="btn btn-secondary" id="prevQasidah">Previous Qasidah</button>
+          <button class="btn btn-secondary" id="nextQasidah">Next Qasidah</button>
+        </div>
+      </div>
+      <div>
+        <div class="label">TV Verse Navigation</div>
+        <div class="button-row">
+          <button class="btn btn-secondary" id="prevVerse">Previous Verse</button>
+          <button class="btn btn-primary" id="nextVerse">Next Verse</button>
         </div>
       </div>
       <button class="btn btn-danger" id="clearScreen" style="margin-top:1rem">Clear Screen</button>
@@ -77,7 +93,7 @@ body{
   </div>
 
   <div class="panel">
-    <h2>Live Preview</h2>
+    <h2>TV Live Preview</h2>
     <div class="preview" id="preview">
       <div class="preview-empty">No content selected</div>
     </div>
@@ -111,85 +127,109 @@ const qasidahs = [{"title":"قَمَرٌ","englishTitle":"Moon","couplets":[{"ar
 
 const mawlidRef = ref(db, 'mawlid');
 let currentQasidahIndex = -1;
-
+let currentCoupletIndex = 0;
+let connected = false;
+let hasState = false;
+let writing = false;
 const prevQasidahBtn = document.getElementById('prevQasidah');
 const nextQasidahBtn = document.getElementById('nextQasidah');
+const prevVerseBtn = document.getElementById('prevVerse');
+const nextVerseBtn = document.getElementById('nextVerse');
 const clearScreenBtn = document.getElementById('clearScreen');
 const qasidahList = document.getElementById('qasidahList');
 const preview = document.getElementById('preview');
 const statusValue = document.getElementById('statusValue');
+const connectionStatus = document.getElementById('connectionStatus');
 
-function updatePreview(qIdx) {
-  if (qIdx < 0 || qIdx >= qasidahs.length) {
-    preview.innerHTML = '<div class="preview-empty">No content selected</div>';
+function validQ(q) { return Number.isInteger(q) && q >= 0 && q < qasidahs.length; }
+function validC(q, c) { return validQ(q) && Number.isInteger(c) && c >= 0 && c < qasidahs[q].couplets.length; }
+function status(message, state) { connectionStatus.textContent = message; connectionStatus.dataset.state = state; }
+function syncButtons() {
+  const ready = connected && hasState && !writing;
+  const selected = validQ(currentQasidahIndex);
+  prevQasidahBtn.disabled = !ready || currentQasidahIndex <= 0;
+  nextQasidahBtn.disabled = !ready || currentQasidahIndex >= qasidahs.length - 1;
+  prevVerseBtn.disabled = !ready || !selected || currentCoupletIndex <= 0;
+  nextVerseBtn.disabled = !ready || !selected || currentCoupletIndex >= qasidahs[currentQasidahIndex].couplets.length - 1;
+  clearScreenBtn.disabled = !ready || !selected;
+  document.querySelectorAll('.qasidah-btn').forEach((btn, i) => {
+    btn.disabled = !ready;
+    btn.classList.toggle('active', i === currentQasidahIndex);
+  });
+}
+
+function addPreview(className, text) {
+  if (!text) return;
+  const el = document.createElement('div');
+  el.className = className;
+  el.textContent = text;
+  preview.appendChild(el);
+}
+function updatePreview(q, c) {
+  preview.replaceChildren();
+  if (!validC(q,c)) {
+    addPreview('preview-empty', 'No content selected');
     statusValue.textContent = '—';
     return;
   }
-
-  const qasidah = qasidahs[qIdx];
-  const firstCouplet = qasidah.couplets[0];
-
-  // Show title and first couplet as preview
-  let html = `
-    <div class="preview-title">${qasidah.title}</div>
-    <div class="preview-subtitle">${qasidah.englishTitle}</div>
-  `;
-
-  if (firstCouplet) {
-    html += `
-    <div class="preview-arabic">${firstCouplet.arabic[0]}</div>
-    ${firstCouplet.arabic[1] ? `<div class="preview-arabic">${firstCouplet.arabic[1]}</div>` : ''}
-    <div class="preview-text"><strong>Translation:</strong></div>
-    <div class="preview-text">${firstCouplet.translation.join(' ')}</div>
-    `;
-  }
-
-  preview.innerHTML = html;
-  statusValue.textContent = `Qasidah ${qIdx + 1} of ${qasidahs.length}`;
+  const qasidah = qasidahs[q];
+  const verse = qasidah.couplets[c];
+  addPreview('preview-title', qasidah.title);
+  addPreview('preview-subtitle', qasidah.englishTitle);
+  for (const line of verse.arabic) addPreview('preview-arabic',line);
+  addPreview('preview-text',verse.transliteration.join(' ').trim());
+  addPreview('preview-text',verse.translation.join(' ').trim());
+  statusValue.textContent = `Qasidah ${q+1} of ${qasidahs.length} · Verse ${c+1} of ${qasidah.couplets.length}`;
 }
 
-async function updateFirebase(qIdx) {
-  currentQasidahIndex = qIdx;
-  await set(mawlidRef, { qasidahIndex: qIdx, coupletIndex: 0 });
-  updatePreview(qIdx);
+async function updateFirebase(q, c = 0) {
+  if (!connected || !hasState || writing || (q !== -1 && !validC(q,c))) return;
+  writing = true;
+  syncButtons();
+  try {
+    await set(mawlidRef, { qasidahIndex: q, coupletIndex: c });
+    status('Connected to live service', 'online');
+  } catch (error) {
+    console.error('Failed to update live screens',error);
+    status('Could not update live screens. Check connection and retry.', 'error');
+  } finally {
+    writing = false;
+    syncButtons();
+  }
 }
+prevQasidahBtn.addEventListener('click', () => updateFirebase(currentQasidahIndex-1));
+nextQasidahBtn.addEventListener('click', () => updateFirebase(currentQasidahIndex+1));
+prevVerseBtn.addEventListener('click', () => updateFirebase(currentQasidahIndex,currentCoupletIndex-1));
+nextVerseBtn.addEventListener('click', () => updateFirebase(currentQasidahIndex,currentCoupletIndex+1));
+clearScreenBtn.addEventListener('click', () => updateFirebase(-1,0));
 
-prevQasidahBtn.addEventListener('click', () => {
-  if (currentQasidahIndex > 0) {
-    updateFirebase(currentQasidahIndex - 1);
-  }
-});
-
-nextQasidahBtn.addEventListener('click', () => {
-  if (currentQasidahIndex < qasidahs.length - 1) {
-    updateFirebase(currentQasidahIndex + 1);
-  }
-});
-
-clearScreenBtn.addEventListener('click', () => {
-  updateFirebase(-1);
-});
-
-// Populate qasidah list
 qasidahs.forEach((q, idx) => {
   const btn = document.createElement('button');
   btn.className = 'qasidah-btn';
-  btn.textContent = `${idx + 1}. ${q.title}`;
-  btn.addEventListener('click', () => updateFirebase(idx));
+  btn.textContent = `${idx+1}. ${q.title}`;
+  btn.addEventListener('click', () => updateFirebase(idx,0));
   qasidahList.appendChild(btn);
 });
+syncButtons();
 
-// Listen for changes from Firebase
-onValue(ref(db, 'mawlid/qasidahIndex'), (snap) => {
-  const qIdx = snap.val() ?? -1;
-
-  currentQasidahIndex = qIdx;
-  updatePreview(qIdx);
-
-  // Update active qasidah button
-  document.querySelectorAll('.qasidah-btn').forEach((btn, i) => {
-    btn.classList.toggle('active', i === qIdx);
-  });
+onValue(ref(db, '.info/connected'), snap => {
+  connected = snap.val() === true;
+  status(connected ? (hasState ? 'Connected · live screens synchronized' : 'Connected · loading selection…') : 'Disconnected · waiting for network…', connected ? 'online' : 'error');
+  syncButtons();
+});
+onValue(mawlidRef, snap => {
+  const state = snap.val() || {};
+  currentQasidahIndex = validQ(state.qasidahIndex) ? state.qasidahIndex : -1;
+  currentCoupletIndex = validC(currentQasidahIndex,state.coupletIndex) ? state.coupletIndex : 0;
+  hasState = true;
+  updatePreview(currentQasidahIndex,currentCoupletIndex);
+  if (connected && !writing) status('Connected · live screens synchronized','online');
+  syncButtons();
+}, error => {
+  hasState = false;
+  status('Unable to read live selection. Refresh or check Firebase access.','error');
+  console.error(error);
+  syncButtons();
 });
 </script>
 </body>

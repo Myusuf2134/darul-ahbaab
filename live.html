@@ -103,6 +103,16 @@ body.tv-mode{--tv-scale:1;min-height:100vh;min-height:100dvh;padding:3vh 4vw;ove
 .tv-mode.arabic-only .arabic-lines{font-size:calc(clamp(2.6rem,7.5vw,8rem)*var(--tv-scale));line-height:1.7}
 .arabic-only .couplets-container{padding-top:2rem}
 .tv-mode.arabic-only .couplets-container{padding-top:0}
+
+/* Static, first-party QR for audience phones; always shown in TV mode. */
+.tv-qr{display:none}
+body.tv-mode{--qr-size:clamp(88px,17vh,190px)}
+.tv-mode .tv-qr{display:flex;position:fixed;bottom:2vh;left:2vw;flex-direction:column;align-items:center;gap:.25rem;width:var(--qr-size);z-index:6;color:var(--cream);text-decoration:none;text-align:center;font-size:clamp(.65rem,1vw,1rem);font-weight:700;line-height:1.2}
+.tv-qr svg{display:block;width:100%;height:auto;background:#fff}
+.tv-qr .qr-ar{display:none}
+.arabic-only .tv-qr .qr-en{display:none}
+.arabic-only .tv-qr .qr-ar{display:block;font-family:'Amiri',serif;font-size:1.1em;direction:rtl}
+.tv-mode .qasidah-display.show{padding-bottom:calc(var(--qr-size) + 3vh + 1.5rem)}
 </style>
 </head>
 <body>
@@ -125,6 +135,11 @@ body.tv-mode{--tv-scale:1;min-height:100vh;min-height:100dvh;padding:3vh 4vw;ove
     <a class="tv-link" href="?tv=1">TV display (single verse)</a>
   </div>
 </div>
+<a class="tv-qr" href="https://darulahbaab.com/live" aria-label="Scan to follow the live Qasidah on your phone">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 37 37" shape-rendering="crispEdges" role="img" aria-label="QR code for the live Qasidah page"><rect width="37" height="37" fill="#fff"/><path d="M4 4h7v1h-7zM13 4h2v1h-2zM19 4h1v1h-1zM22 4h1v1h-1zM26 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM13 5h1v1h-1zM15 5h1v1h-1zM19 5h1v1h-1zM21 5h4v1h-4zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h1v1h-1zM15 6h3v1h-3zM19 6h1v1h-1zM21 6h1v1h-1zM23 6h2v1h-2zM26 6h1v1h-1zM28 6h3v1h-3zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM14 7h4v1h-4zM19 7h2v1h-2zM22 7h1v1h-1zM24 7h1v1h-1zM26 7h1v1h-1zM28 7h3v1h-3zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h3v1h-3zM16 8h1v1h-1zM18 8h1v1h-1zM20 8h1v1h-1zM26 8h1v1h-1zM28 8h3v1h-3zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM14 9h3v1h-3zM23 9h1v1h-1zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h7v1h-7zM13 11h2v1h-2zM17 11h1v1h-1zM20 11h3v1h-3zM5 12h1v1h-1zM8 12h1v1h-1zM10 12h1v1h-1zM12 12h5v1h-5zM20 12h1v1h-1zM22 12h2v1h-2zM25 12h1v1h-1zM27 12h2v1h-2zM30 12h1v1h-1zM5 13h1v1h-1zM7 13h2v1h-2zM12 13h2v1h-2zM18 13h3v1h-3zM22 13h1v1h-1zM26 13h7v1h-7zM4 14h2v1h-2zM7 14h2v1h-2zM10 14h4v1h-4zM17 14h6v1h-6zM24 14h2v1h-2zM28 14h2v1h-2zM32 14h1v1h-1zM4 15h1v1h-1zM6 15h1v1h-1zM8 15h1v1h-1zM11 15h1v1h-1zM16 15h3v1h-3zM21 15h2v1h-2zM25 15h1v1h-1zM28 15h2v1h-2zM31 15h2v1h-2zM5 16h2v1h-2zM8 16h3v1h-3zM14 16h1v1h-1zM16 16h1v1h-1zM20 16h2v1h-2zM24 16h1v1h-1zM27 16h1v1h-1zM29 16h1v1h-1zM32 16h1v1h-1zM6 17h4v1h-4zM11 17h2v1h-2zM15 17h1v1h-1zM19 17h1v1h-1zM21 17h2v1h-2zM26 17h1v1h-1zM28 17h1v1h-1zM30 17h1v1h-1zM32 17h1v1h-1zM5 18h2v1h-2zM8 18h1v1h-1zM10 18h4v1h-4zM15 18h2v1h-2zM19 18h2v1h-2zM22 18h1v1h-1zM28 18h1v1h-1zM32 18h1v1h-1zM4 19h1v1h-1zM6 19h4v1h-4zM12 19h1v1h-1zM15 19h1v1h-1zM18 19h2v1h-2zM24 19h1v1h-1zM26 19h2v1h-2zM29 19h1v1h-1zM32 19h1v1h-1zM4 20h2v1h-2zM10 20h2v1h-2zM17 20h1v1h-1zM19 20h2v1h-2zM23 20h2v1h-2zM4 21h1v1h-1zM6 21h4v1h-4zM13 21h2v1h-2zM16 21h1v1h-1zM21 21h2v1h-2zM26 21h5v1h-5zM32 21h1v1h-1zM8 22h4v1h-4zM18 22h2v1h-2zM21 22h2v1h-2zM28 22h1v1h-1zM30 22h1v1h-1zM32 22h1v1h-1zM8 23h2v1h-2zM11 23h3v1h-3zM15 23h7v1h-7zM24 23h1v1h-1zM27 23h1v1h-1zM31 23h2v1h-2zM4 24h9v1h-9zM14 24h1v1h-1zM21 24h1v1h-1zM24 24h6v1h-6zM31 24h2v1h-2zM12 25h2v1h-2zM15 25h6v1h-6zM22 25h3v1h-3zM28 25h1v1h-1zM30 25h1v1h-1zM32 25h1v1h-1zM4 26h7v1h-7zM16 26h2v1h-2zM19 26h3v1h-3zM23 26h2v1h-2zM26 26h1v1h-1zM28 26h1v1h-1zM32 26h1v1h-1zM4 27h1v1h-1zM10 27h1v1h-1zM13 27h2v1h-2zM19 27h6v1h-6zM28 27h2v1h-2zM31 27h1v1h-1zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM12 28h1v1h-1zM14 28h1v1h-1zM16 28h2v1h-2zM19 28h1v1h-1zM22 28h7v1h-7zM4 29h1v1h-1zM6 29h3v1h-3zM10 29h1v1h-1zM13 29h3v1h-3zM17 29h1v1h-1zM20 29h1v1h-1zM27 29h1v1h-1zM31 29h1v1h-1zM4 30h1v1h-1zM6 30h3v1h-3zM10 30h1v1h-1zM14 30h1v1h-1zM16 30h2v1h-2zM20 30h2v1h-2zM23 30h3v1h-3zM30 30h3v1h-3zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h2v1h-2zM16 31h1v1h-1zM18 31h1v1h-1zM21 31h2v1h-2zM24 31h1v1h-1zM27 31h1v1h-1zM29 31h1v1h-1zM31 31h2v1h-2zM4 32h7v1h-7zM13 32h3v1h-3zM19 32h1v1h-1zM21 32h1v1h-1zM24 32h3v1h-3zM28 32h2v1h-2zM31 32h1v1h-1z" fill="#000"/></svg>
+  <span class="qr-en">Scan to follow live</span>
+  <span class="qr-ar" lang="ar">امسح الرمز للمتابعة</span>
+</a>
 
 <script type="module">
 const firebaseConfig = {
